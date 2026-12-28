@@ -10,6 +10,7 @@ import {
   NativeScrollEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks';
 import { Spacing, FontSize, FontWeight, BorderRadius } from '@/constants/theme';
 
@@ -61,6 +62,7 @@ interface OnboardingScreenProps {
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
 
@@ -124,7 +126,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       />
 
       {/* Bottom section */}
-      <View style={styles.bottomSection}>
+      <View style={[styles.bottomSection, { paddingBottom: insets.bottom + Spacing.xl }]}>
         {/* Dots */}
         <View style={styles.dotsContainer}>
           {slides.map((_, index) => (
@@ -163,7 +165,7 @@ const styles = StyleSheet.create({
     top: Spacing.xl,
     right: Spacing.lg,
     zIndex: 10,
-    padding: Spacing.sm,
+    padding: Spacing.md,
   },
   skipText: {
     fontSize: FontSize.md,
@@ -206,7 +208,6 @@ const styles = StyleSheet.create({
   },
   bottomSection: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xl,
     gap: Spacing.lg,
   },
   dotsContainer: {

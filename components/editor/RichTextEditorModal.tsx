@@ -214,7 +214,15 @@ export function RichTextEditorModal({
 
   const pickImage = async (source: 'camera' | 'library') => {
     try {
-      // Pick image without editing first
+      // Request permission first
+      if (source === 'camera') {
+        const { status } = await ExpoImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Permission Required', 'Camera permission is needed to take photos. Please enable it in Settings.');
+          return;
+        }
+      }
+
       const options: ExpoImagePicker.ImagePickerOptions = {
         allowsEditing: false,
         quality: 1,
@@ -225,20 +233,35 @@ export function RichTextEditorModal({
         : await ExpoImagePicker.launchImageLibraryAsync(options);
 
       if (!result.canceled && result.assets[0]?.uri) {
-        // Crop with Bluesky tool for flexible cropping with drag handles
-        const cropped = await ExpoImageCropTool.openCropperAsync({
-          imageUri: result.assets[0].uri,
-          format: 'jpeg',
-          compressImageQuality: 1,
-        });
+        const imageUri = result.assets[0].uri;
 
-        if (cropped?.path) {
-          await processImageOCR(cropped.path);
+        // Try cropping with Bluesky tool, fall back to uncropped image
+        try {
+          const cropped = await ExpoImageCropTool.openCropperAsync({
+            imageUri,
+            format: 'jpeg',
+            compressImageQuality: 1,
+          });
+
+          if (cropped?.path) {
+            await processImageOCR(cropped.path);
+            return;
+          }
+        } catch (cropError: any) {
+          // Ignore cancellation — user just dismissed the cropper
+          const message = cropError?.message?.toLowerCase() ?? '';
+          if (message.includes('cancel')) {
+            return;
+          }
+          console.warn('Crop tool failed, using original image:', cropError);
         }
+
+        // Fallback: process the uncropped image directly
+        await processImageOCR(imageUri);
       }
     } catch (error: any) {
-      console.error('Image crop error:', error);
-      Alert.alert('Error', 'Failed to crop image');
+      console.error('Image picker error:', error);
+      Alert.alert('Error', 'Failed to capture image. Please try again.');
     }
   };
 
@@ -449,6 +472,9 @@ export function RichTextEditorModal({
             placeholder={placeholder}
             placeholderTextColor={colors.textTertiary}
             onChangeState={(e) => setStylesState(e.nativeEvent)}
+            htmlStyle={{
+              ul: { bulletColor: colors.text },
+            }}
             autoFocus
           />
         </KeyboardAvoidingView>

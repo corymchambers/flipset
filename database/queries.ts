@@ -166,6 +166,12 @@ export async function categoryNameExists(name: string, excludeId?: string): Prom
 
 // ============ Cards ============
 
+export async function getCardCount(): Promise<number> {
+  const db = await getDatabase();
+  const result = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM cards');
+  return result?.count ?? 0;
+}
+
 export async function getAllCards(
   sortOptions: SortOptions = { field: 'alphabetical', direction: 'asc' },
   searchQuery?: string
@@ -359,6 +365,23 @@ export async function getCardsByCategories(categoryIds: string[]): Promise<Card[
   return cards;
 }
 
+export async function cardWithFrontContentExists(
+  frontContent: string,
+  excludeCardId?: string
+): Promise<boolean> {
+  const db = await getDatabase();
+  let query = 'SELECT 1 FROM cards WHERE LOWER(front_content) = LOWER(?)';
+  const params: string[] = [frontContent];
+
+  if (excludeCardId) {
+    query += ' AND id != ?';
+    params.push(excludeCardId);
+  }
+
+  const result = await db.getFirstAsync(query, params);
+  return result !== null;
+}
+
 export async function createCard(
   frontContent: string,
   backContent: string,
@@ -448,6 +471,60 @@ export async function exportData(): Promise<ExportData> {
     existing.push(cc.category_id);
     cardCategoryMap.set(cc.card_id, existing);
   }
+
+  return {
+    version: 1,
+    exported_at: new Date().toISOString(),
+    categories: categories.map(c => ({ id: c.id, name: c.name })),
+    cards: cards.map(c => ({
+      id: c.id,
+      front_content: c.front_content,
+      back_content: c.back_content,
+      category_ids: cardCategoryMap.get(c.id) || [],
+      created_at: new Date(c.created_at).toISOString(),
+    })),
+  };
+}
+
+export async function exportDataByCategories(categoryIds: string[]): Promise<ExportData> {
+  const db = await getDatabase();
+
+  const placeholders = categoryIds.map(() => '?').join(',');
+
+  const categories = await db.getAllAsync<Category>(
+    `SELECT * FROM categories WHERE id IN (${placeholders})`,
+    categoryIds
+  );
+
+  const cardCategories = await db.getAllAsync<{ card_id: string; category_id: string }>(
+    `SELECT * FROM card_categories WHERE category_id IN (${placeholders})`,
+    categoryIds
+  );
+
+  // Build card category map (only include selected category IDs)
+  const cardCategoryMap = new Map<string, string[]>();
+  const cardIds = new Set<string>();
+  for (const cc of cardCategories) {
+    cardIds.add(cc.card_id);
+    const existing = cardCategoryMap.get(cc.card_id) || [];
+    existing.push(cc.category_id);
+    cardCategoryMap.set(cc.card_id, existing);
+  }
+
+  if (cardIds.size === 0) {
+    return {
+      version: 1,
+      exported_at: new Date().toISOString(),
+      categories: categories.map(c => ({ id: c.id, name: c.name })),
+      cards: [],
+    };
+  }
+
+  const cardPlaceholders = [...cardIds].map(() => '?').join(',');
+  const cards = await db.getAllAsync<Card>(
+    `SELECT * FROM cards WHERE id IN (${cardPlaceholders})`,
+    [...cardIds]
+  );
 
   return {
     version: 1,

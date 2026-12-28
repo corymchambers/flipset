@@ -37,6 +37,7 @@ export default function CardsScreen() {
   const [showSortSheet, setShowSortSheet] = useState(false);
   const [showCategorySheet, setShowCategorySheet] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [currentLetter, setCurrentLetter] = useState<string | null>(null);
 
   // Handle filter categories from navigation params
   useEffect(() => {
@@ -147,6 +148,18 @@ export default function CardsScreen() {
     }
   }, [letterIndexMap]);
 
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
+
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: Array<{ item: CardWithCategories }> }) => {
+    if (viewableItems.length > 0 && sortBy.field === 'alphabetical') {
+      const firstItem = viewableItems[0].item;
+      const raw = firstItem.front_content.replace(/<[^>]*>/g, '').trim();
+      const firstChar = (raw || '').charAt(0).toUpperCase();
+      const letter = /[A-Z]/.test(firstChar) ? firstChar : '#';
+      setCurrentLetter(letter);
+    }
+  }, [sortBy.field]);
+
   const getSortLabel = () => {
     const option = sortOptions.find(o => o.field === sortBy.field);
     return option?.label || 'Sort';
@@ -244,6 +257,8 @@ export default function CardsScreen() {
             )}
             contentContainerStyle={styles.list}
             estimatedItemSize={110}
+            viewabilityConfig={viewabilityConfig}
+            onViewableItemsChanged={onViewableItemsChanged}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
             }
@@ -259,7 +274,14 @@ export default function CardsScreen() {
                   <Text
                     style={[
                       styles.alphabetLetter,
-                      { color: activeLetters.has(letter) ? colors.primary : colors.textTertiary },
+                      {
+                        color: letter === currentLetter
+                          ? colors.primary
+                          : activeLetters.has(letter)
+                            ? colors.text
+                            : colors.textTertiary,
+                        fontSize: letter === currentLetter ? 14 : 11,
+                      },
                     ]}
                   >
                     {letter}
@@ -427,6 +449,7 @@ const styles = StyleSheet.create({
   list: {
     padding: Spacing.md,
     paddingTop: 0,
+    paddingRight: Spacing.xl,
   },
   alphabetSidebar: {
     position: 'absolute',

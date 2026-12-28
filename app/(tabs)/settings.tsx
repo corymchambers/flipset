@@ -8,11 +8,12 @@ import {
   Modal,
   TextInput as RNTextInput,
   TouchableOpacity,
-  SafeAreaView,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Switch,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -23,9 +24,10 @@ import { useTheme } from '@/hooks';
 import { useOnboardingContext, useReviewPrompt } from '@/contexts';
 import { FeedbackForm } from '@/components/feedback';
 import { Spacing, FontSize, FontWeight, BorderRadius } from '@/constants/theme';
-import { exportData, findImportConflicts, importData } from '@/database';
+import { exportData, exportDataByCategories, findImportConflicts, importData, getAllCategories, getCardCount } from '@/database';
 import { Button, Card } from '@/components/ui';
-import { ImportConflictResolution, ExportData } from '@/types';
+import { ImportConflictResolution, ExportData, CategoryWithCount } from '@/types';
+import { UNCATEGORIZED_ID } from '@/constants';
 
 export default function SettingsScreen() {
   const { colors, isDark, setThemeMode } = useTheme();
@@ -35,6 +37,10 @@ export default function SettingsScreen() {
   const [importing, setImporting] = useState(false);
   const [pasteModalVisible, setPasteModalVisible] = useState(false);
   const [pasteContent, setPasteContent] = useState('');
+  const [showExportCategorySheet, setShowExportCategorySheet] = useState(false);
+  const [selectedExportCategories, setSelectedExportCategories] = useState<string[]>([]);
+  const [exportCategories, setExportCategories] = useState<CategoryWithCount[]>([]);
+  const [exportAction, setExportAction] = useState<'file' | 'copy'>('file');
 
   const validateExportData = (data: unknown): { valid: boolean; error?: string } => {
     if (!data || typeof data !== 'object') {
@@ -81,11 +87,76 @@ export default function SettingsScreen() {
     return { valid: true };
   };
 
+  const openExportCategorySheet = async (action: 'file' | 'copy') => {
+    const cardCount = await getCardCount();
+    if (cardCount === 0) {
+      Alert.alert('No Cards', 'Create some flashcards before exporting.');
+      return;
+    }
+
+    const cats = await getAllCategories();
+    const filtered = cats.filter(c => c.id !== UNCATEGORIZED_ID);
+
+    // Skip category selection if there are no user-created categories
+    if (filtered.length === 0) {
+      setExportAction(action);
+      if (action === 'file') {
+        await handleExportFile();
+      } else {
+        await handleExportCopy();
+      }
+      return;
+    }
+
+    setExportCategories(filtered);
+    setSelectedExportCategories(filtered.map(c => c.id));
+    setExportAction(action);
+    setShowExportCategorySheet(true);
+  };
+
+  const toggleExportCategory = (id: string) => {
+    setSelectedExportCategories(prev =>
+      prev.includes(id)
+        ? prev.filter(cid => cid !== id)
+        : [...prev, id]
+    );
+  };
+
+  const toggleAllExportCategories = () => {
+    if (selectedExportCategories.length === exportCategories.length) {
+      setSelectedExportCategories([]);
+    } else {
+      setSelectedExportCategories(exportCategories.map(c => c.id));
+    }
+  };
+
+  const getExportData = async (): Promise<ExportData> => {
+    if (selectedExportCategories.length === exportCategories.length) {
+      return exportData();
+    }
+    return exportDataByCategories(selectedExportCategories);
+  };
+
+  const handleExportConfirm = async () => {
+    setShowExportCategorySheet(false);
+
+    if (selectedExportCategories.length === 0) {
+      Alert.alert('No Categories', 'Please select at least one category to export.');
+      return;
+    }
+
+    if (exportAction === 'file') {
+      await handleExportFile();
+    } else {
+      await handleExportCopy();
+    }
+  };
+
   const handleExportFile = async () => {
     try {
       setExporting(true);
 
-      const data = await exportData();
+      const data = await getExportData();
       const json = JSON.stringify(data, null, 2);
       const filename = `flipset-export-${new Date().toISOString().split('T')[0]}.json`;
       const file = new File(Paths.cache, filename);
@@ -115,7 +186,7 @@ export default function SettingsScreen() {
     try {
       setExporting(true);
 
-      const data = await exportData();
+      const data = await getExportData();
       const json = JSON.stringify(data, null, 2);
 
       await Clipboard.setStringAsync(json);
@@ -305,14 +376,14 @@ export default function SettingsScreen() {
           <View style={styles.buttonRow}>
             <Button
               title="Share File"
-              onPress={handleExportFile}
+              onPress={() => openExportCategorySheet('file')}
               loading={exporting}
               variant="secondary"
               style={styles.button}
             />
             <Button
               title="Copy JSON"
-              onPress={handleExportCopy}
+              onPress={() => openExportCategorySheet('copy')}
               loading={exporting}
               variant="secondary"
               style={styles.button}
@@ -413,6 +484,74 @@ export default function SettingsScreen() {
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
+
+      {/* Export Category Selection */}
+      <Modal
+        visible={showExportCategorySheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowExportCategorySheet(false)}
+      >
+        <Pressable style={styles.sheetOverlay} onPress={() => setShowExportCategorySheet(false)}>
+          <Pressable style={[styles.sheetContent, { backgroundColor: colors.surface }]}>
+            <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
+            <View style={styles.sheetHeader}>
+              <Text style={[styles.sheetTitle, { color: colors.text }]}>Export Categories</Text>
+              <TouchableOpacity onPress={toggleAllExportCategories}>
+                <Text style={[styles.sheetClearText, { color: colors.primary }]}>
+                  {selectedExportCategories.length === exportCategories.length ? 'Deselect All' : 'Select All'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
+              {exportCategories.map(category => {
+                const isSelected = selectedExportCategories.includes(category.id);
+                return (
+                  <TouchableOpacity
+                    key={category.id}
+                    style={styles.sheetOption}
+                    onPress={() => toggleExportCategory(category.id)}
+                  >
+                    <View style={styles.sheetOptionLeft}>
+                      <View
+                        style={[
+                          styles.checkbox,
+                          {
+                            borderColor: isSelected ? colors.primary : colors.border,
+                            backgroundColor: isSelected ? colors.primary : 'transparent',
+                          },
+                        ]}
+                      >
+                        {isSelected && <Ionicons name="checkmark" size={14} color="#fff" />}
+                      </View>
+                      <Text style={[styles.sheetOptionText, { color: colors.text }]}>
+                        {category.name}
+                      </Text>
+                    </View>
+                    <Text style={[styles.sheetOptionCount, { color: colors.textSecondary }]}>
+                      {category.card_count}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity
+              style={[
+                styles.sheetDoneButton,
+                { backgroundColor: selectedExportCategories.length > 0 ? colors.primary : colors.border },
+              ]}
+              onPress={handleExportConfirm}
+              disabled={selectedExportCategories.length === 0}
+            >
+              <Text style={styles.sheetDoneButtonText}>
+                Export{selectedExportCategories.length > 0 && selectedExportCategories.length < exportCategories.length
+                  ? ` (${selectedExportCategories.length})`
+                  : ''}
+              </Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
@@ -506,5 +645,82 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     fontSize: FontSize.sm,
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheetContent: {
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    paddingBottom: Spacing.xl,
+    maxHeight: '70%',
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  sheetTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semibold,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  sheetClearText: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.medium,
+  },
+  sheetScroll: {
+    maxHeight: 300,
+  },
+  sheetOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+  },
+  sheetOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  sheetOptionText: {
+    fontSize: FontSize.md,
+  },
+  sheetOptionCount: {
+    fontSize: FontSize.sm,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetDoneButton: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: 'center',
+  },
+  sheetDoneButtonText: {
+    color: '#0a0a0a',
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.semibold,
   },
 });

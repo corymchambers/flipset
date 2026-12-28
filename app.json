@@ -2,7 +2,7 @@
   "expo": {
     "name": "Flipset",
     "slug": "flipset",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -11,9 +11,9 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.corychambers.flipset",
-      "buildNumber": "10",
+      "buildNumber": "13",
       "appleTeamId": "D8DX35HW6N",
-      "deploymentTarget": "15.5",
+      "deploymentTarget": "16.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -25,7 +25,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.corychambers.flipset",
-      "versionCode": 3
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -36,6 +36,12 @@
       "expo-sqlite",
       "expo-font",
       "expo-speech-recognition",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to take photos for flashcards."
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -64,6 +70,14 @@
             "value": ""
           },
           "keystorePath": "."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.0"
+          }
         }
       ]
     ]
