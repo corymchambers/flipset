@@ -24,6 +24,9 @@ Manual testing checklist for the Flipset flashcard app. Update this file as new 
 - [ ] OCR text extraction via camera button (take photo)
 - [ ] OCR text extraction via camera button (choose from library)
 - [ ] Image cropping works before OCR processing
+- [ ] OCR reads a portrait camera photo correctly on iOS (not garbled)
+- [ ] OCR with multiple lines: "Keep Line Breaks" and "Combine into One Line" both work on iOS and Android
+- [ ] App builds and runs in the iOS simulator on an Apple Silicon Mac
 - [ ] Cancel/Save buttons work correctly
 
 ### Editing Cards

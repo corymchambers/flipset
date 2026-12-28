@@ -7,13 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "flipset",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.corychambers.flipset",
       "buildNumber": "13",
       "appleTeamId": "D8DX35HW6N",
-      "deploymentTarget": "16.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -23,7 +21,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0a0a0a"
       },
-      "edgeToEdgeEnabled": true,
       "package": "com.corychambers.flipset",
       "versionCode": 6
     },
@@ -76,10 +73,13 @@
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "16.0"
+            "deploymentTarget": "16.4"
           }
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-status-bar",
+      "@sentry/react-native"
     ]
   }
 }

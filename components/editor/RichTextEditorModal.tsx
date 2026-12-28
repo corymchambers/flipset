@@ -14,15 +14,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { EnrichedTextInput } from 'react-native-enriched';
-import type { EnrichedTextInputInstance, OnChangeStateEvent } from 'react-native-enriched';
+import { EnrichedTextInput } from 'react-native-enriched-html';
+import type { EnrichedTextInputInstance, OnChangeStateEvent } from 'react-native-enriched-html';
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 import * as ExpoImagePicker from 'expo-image-picker';
 import ExpoImageCropTool from '@bsky.app/expo-image-crop-tool';
-import TextRecognition from '@react-native-ml-kit/text-recognition';
+import { extractTextFromImage } from 'expo-text-extractor';
 import { useTheme } from '@/hooks';
 import { Spacing, FontSize, FontWeight, BorderRadius } from '@/constants/theme';
 
@@ -269,21 +269,14 @@ export function RichTextEditorModal({
     setIsProcessingImage(true);
 
     try {
-      // Use ML Kit for both platforms
-      const uri = !imageUri.startsWith('file://')
-        ? `file://${imageUri}`
-        : imageUri;
-      const result = await TextRecognition.recognize(uri);
+      // Apple Vision on iOS, ML Kit on Android (see README: Image-to-Text)
+      const results = await extractTextFromImage(imageUri);
 
-      const lines: string[] = [];
-      for (const block of result.blocks) {
-        for (const line of block.lines) {
-          const trimmed = line.text.trim();
-          if (trimmed) {
-            lines.push(trimmed);
-          }
-        }
-      }
+      // iOS returns one entry per line; Android returns multi-line blocks
+      const lines = results
+        .flatMap(text => text.split('\n'))
+        .map(line => line.trim())
+        .filter(Boolean);
 
       if (!lines.length) {
         Alert.alert('No Text Found', 'No text was detected in the image.');

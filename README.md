@@ -207,12 +207,18 @@ Note: With a free Apple Developer account, apps expire after 7 days. A paid acco
 
 ## Image-to-Text (OCR) Libraries
 
-The app uses `expo-image-picker` + `@bsky.app/expo-image-crop-tool` + `@react-native-ml-kit/text-recognition` for OCR.
+The app uses `expo-image-picker` + `@bsky.app/expo-image-crop-tool` + `expo-text-extractor` for OCR. `expo-text-extractor` uses Apple Vision on iOS and Google ML Kit on Android.
+
+**Why we switched from `@react-native-ml-kit/text-recognition` (December 2026):**
+- Google's ML Kit pods for iOS have no arm64 simulator support and exclude arm64 from simulator builds for the whole app. Current iOS simulators on Apple Silicon Macs are arm64-only, so the app could not be built for any of them. It worked before only because development was on an Intel Mac.
+- Google's open issue: https://github.com/googlesamples/mlkit/issues/810
+
+**Watch out for photo orientation on iOS:** `expo-text-extractor` (checked at 2.0.0) ignores EXIF orientation, so a rotated photo can give garbled text. We used this library before, alongside `react-native-image-crop-picker`, and replaced both in February 2026 (`db7710c`) while fixing garbled results. This was probably part of the cause. The current crop tool saves photos upright, which should avoid this. If cropping fails, the original photo is used and may still be affected.
 
 **Other libraries considered:**
 - `react-native-image-crop-picker` - Corrupts EXIF orientation on iOS, causing garbled OCR results
 - `expo-image-picker` with `allowsEditing: true` - Works but no drag handles for flexible cropping
-- `expo-text-extractor` - Vision Framework OCR, same iOS cropping issues as ML Kit
+- `@react-native-ml-kit/text-recognition` - Handles photo orientation, but blocks iOS simulator builds on Apple Silicon (see above)
 - `expo-image-manipulator` - Tried to fix orientation post-crop, didn't resolve the issue
 
 ## Get a fresh project
