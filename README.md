@@ -161,31 +161,7 @@ The AAB will be at `android/app/build/outputs/bundle/release/app-release.aab`.
 
 #### After Running `npx expo prebuild --clean`
 
-Running `prebuild --clean` deletes the entire `android/` folder. Your credentials are safe in `~/.gradle/gradle.properties`, but you need to:
-
-1. Copy your keystore back: `cp ~/path/to/backup/release.keystore android/app/`
-2. Re-add the signing config to `android/app/build.gradle`:
-
-1. In `signingConfigs`, add after `debug`:
-```groovy
-release {
-    if (project.hasProperty('FLIPSET_UPLOAD_STORE_FILE')) {
-        storeFile file(FLIPSET_UPLOAD_STORE_FILE)
-        storePassword FLIPSET_UPLOAD_STORE_PASSWORD
-        keyAlias FLIPSET_UPLOAD_KEY_ALIAS
-        keyPassword FLIPSET_UPLOAD_KEY_PASSWORD
-    }
-}
-```
-
-2. In `buildTypes.release`, change:
-```groovy
-signingConfig signingConfigs.debug
-```
-to:
-```groovy
-signingConfig signingConfigs.release
-```
+Prebuild wipes the `android` folder. The `expo-signed` plugin restores the signing setup and copies the key back in, so there's nothing to redo by hand. Always build a new AAB after a prebuild. If Google Play says "wrong key", an old AAB is the most likely cause.
 
 ### iOS (without TestFlight)
 
