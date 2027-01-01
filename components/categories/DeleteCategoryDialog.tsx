@@ -13,7 +13,7 @@ import { Button, RadioButton } from '@/components/ui';
 import { Category } from '@/types';
 import { UNCATEGORIZED_ID } from '@/constants';
 
-type DeleteOption = 'delete' | 'move' | 'uncategorize';
+type DeleteOption = 'archive' | 'delete' | 'move' | 'uncategorize';
 
 interface DeleteCategoryDialogProps {
   visible: boolean;
@@ -33,7 +33,7 @@ export function DeleteCategoryDialog({
   onCancel,
 }: DeleteCategoryDialogProps) {
   const { colors } = useTheme();
-  const [selectedOption, setSelectedOption] = useState<DeleteOption>('uncategorize');
+  const [selectedOption, setSelectedOption] = useState<DeleteOption>('archive');
   const [targetCategoryId, setTargetCategoryId] = useState<string | null>(null);
 
   const otherCategories = availableCategories.filter(
@@ -60,7 +60,7 @@ export function DeleteCategoryDialog({
           <TouchableWithoutFeedback>
             <View style={[styles.dialog, { backgroundColor: colors.surface }]}>
               <Text style={[styles.title, { color: colors.text }]}>
-                Delete "{categoryName}"?
+                {cardCount === 0 ? 'Delete' : 'Archive or delete'} "{categoryName}"?
               </Text>
 
               {cardCount === 0 ? (
@@ -75,6 +75,14 @@ export function DeleteCategoryDialog({
                   </Text>
 
                   <View style={styles.options}>
+                    <View style={styles.option}>
+                      <RadioButton
+                        selected={selectedOption === 'archive'}
+                        onSelect={() => setSelectedOption('archive')}
+                        label="Archive (you can restore it later)"
+                      />
+                    </View>
+
                     <View style={styles.option}>
                       <RadioButton
                         selected={selectedOption === 'uncategorize'}

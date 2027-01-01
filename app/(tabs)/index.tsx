@@ -53,6 +53,11 @@ export default function CardsScreen() {
     try {
       const data = await getAllCategories();
       setCategories(data);
+      // Drop selected categories that no longer exist
+      const existingIds = new Set(data.map(c => c.id));
+      setSelectedCategoryIds(prev =>
+        prev.every(id => existingIds.has(id)) ? prev : prev.filter(id => existingIds.has(id))
+      );
     } catch (error) {
       console.error('Failed to load categories:', error);
     }

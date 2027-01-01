@@ -34,6 +34,8 @@ Manual testing checklist for the Flipset flashcard app. Update this file as new 
 - [ ] Modify front content
 - [ ] Modify back content
 - [ ] Change category selection
+- [ ] Back button looks the same before and after making changes
+- [ ] Back or Cancel with unsaved changes asks to discard; Save leaves without asking
 - [ ] Save changes and verify they persist
 - [ ] Cancel editing and verify original content remains
 
@@ -54,6 +56,7 @@ Manual testing checklist for the Flipset flashcard app. Update this file as new 
 - [ ] Select/deselect categories to filter
 - [ ] "Clear" button clears category selection
 - [ ] Multiple categories filter with OR logic
+- [ ] Deleting a selected category removes it from the Cards filter and Review selection
 - [ ] Filter + search work together
 - [ ] "Clear Filters" appears when filters active
 
@@ -66,7 +69,9 @@ Manual testing checklist for the Flipset flashcard app. Update this file as new 
 - [ ] New category appears in categories list
 
 ### Editing Categories
-- [ ] Tap on category to edit
+- [ ] Tap the pencil icon to edit a category
+- [ ] Tap a category to start reviewing its cards (including Uncategorized)
+- [ ] Tapping a category with 0 cards does nothing
 - [ ] Change category name
 - [ ] Save changes
 
@@ -76,6 +81,16 @@ Manual testing checklist for the Flipset flashcard app. Update this file as new 
 - [ ] Delete category with cards - move to another category
 - [ ] Delete category with cards - delete all cards
 - [ ] Uncategorized category cannot be deleted
+
+### Archiving Categories
+- [ ] Trash can on a category with cards offers "Archive"
+- [ ] Archived category leaves the Review, Cards filter and card editor lists
+- [ ] Cards only in archived categories are hidden; cards also in an active category stay visible
+- [ ] Restore brings back the category and its cards
+- [ ] Editing a card that is also in an archived category keeps that link after restore
+- [ ] Updating from a version without archiving keeps all existing categories and cards
+- [ ] Exporting all categories includes archived ones, and they import as archived
+- [ ] Importing an active category that is archived here restores it
 
 ## Review Sessions
 

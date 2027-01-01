@@ -9,19 +9,21 @@ import { UNCATEGORIZED_ID } from '@/constants';
 interface CategoryListItemProps {
   category: CategoryWithCount;
   onPress: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
 }
 
-export function CategoryListItem({ category, onPress, onDelete }: CategoryListItemProps) {
+export function CategoryListItem({ category, onPress, onEdit, onDelete }: CategoryListItemProps) {
   const { colors } = useTheme();
   const isUncategorized = category.id === UNCATEGORIZED_ID;
+  const hasCards = category.card_count > 0;
 
   return (
     <TouchableOpacity
       style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}
       onPress={onPress}
       activeOpacity={0.7}
-      disabled={isUncategorized}
+      disabled={!hasCards}
     >
       <View style={styles.iconContainer}>
         <Ionicons
@@ -44,16 +46,26 @@ export function CategoryListItem({ category, onPress, onDelete }: CategoryListIt
           {category.card_count} {category.card_count === 1 ? 'card' : 'cards'}
         </Text>
       </View>
+      {!isUncategorized && onEdit && (
+        <TouchableOpacity
+          onPress={onEdit}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }}
+          style={styles.editButton}
+          accessibilityLabel="Edit category"
+        >
+          <Ionicons name="pencil-outline" size={20} color={colors.icon} />
+        </TouchableOpacity>
+      )}
       {!isUncategorized && onDelete && (
         <TouchableOpacity
           onPress={onDelete}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
           style={styles.deleteButton}
         >
           <Ionicons name="trash-outline" size={20} color={colors.error} />
         </TouchableOpacity>
       )}
-      {!isUncategorized && (
+      {hasCards && (
         <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
       )}
     </TouchableOpacity>
@@ -82,6 +94,9 @@ const styles = StyleSheet.create({
   count: {
     fontSize: FontSize.sm,
     marginTop: Spacing.xs,
+  },
+  editButton: {
+    marginRight: Spacing.md,
   },
   deleteButton: {
     marginRight: Spacing.sm,

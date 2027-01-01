@@ -1,30 +1,38 @@
 import React, { useState, useCallback } from 'react';
-import { View, FlatList, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
 import { useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks';
-import { Spacing } from '@/constants/theme';
+import { Spacing, FontSize, FontWeight, BorderRadius } from '@/constants/theme';
 import { CategoryWithCount } from '@/types';
 import {
   getAllCategories,
+  getArchivedCategories,
+  archiveCategory,
+  restoreCategory,
   deleteCategory,
   deleteCategoryAndCards,
   moveCategoryCardsTo,
 } from '@/database';
 import { UNCATEGORIZED_ID } from '@/constants';
-import { EmptyState } from '@/components/ui';
+import { Button, EmptyState } from '@/components/ui';
 import { CategoryListItem, DeleteCategoryDialog } from '@/components/categories';
 
 export default function CategoriesScreen() {
   const { colors } = useTheme();
   const [categories, setCategories] = useState<CategoryWithCount[]>([]);
+  const [archivedCategories, setArchivedCategories] = useState<CategoryWithCount[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<CategoryWithCount | null>(null);
 
   const loadCategories = useCallback(async () => {
     try {
-      const data = await getAllCategories();
-      setCategories(data);
+      const [active, archived] = await Promise.all([
+        getAllCategories(),
+        getArchivedCategories(),
+      ]);
+      setCategories(active);
+      setArchivedCategories(archived);
     } catch (error) {
       console.error('Failed to load categories:', error);
     }
@@ -43,13 +51,16 @@ export default function CategoriesScreen() {
   };
 
   const handleDeleteCategory = async (
-    action: 'delete' | 'move' | 'uncategorize',
+    action: 'archive' | 'delete' | 'move' | 'uncategorize',
     targetCategoryId?: string
   ) => {
     if (!deleteDialog) return;
 
     try {
       switch (action) {
+        case 'archive':
+          await archiveCategory(deleteDialog.id);
+          break;
         case 'delete':
           await deleteCategoryAndCards(deleteDialog.id);
           break;
@@ -70,13 +81,22 @@ export default function CategoriesScreen() {
     }
   };
 
+  const handleRestoreCategory = async (id: string) => {
+    try {
+      await restoreCategory(id);
+      await loadCategories();
+    } catch (error) {
+      console.error('Failed to restore category:', error);
+    }
+  };
+
   // Filter out uncategorized for the list display order
   const displayCategories = categories;
   const realCategories = categories.filter(c => c.id !== UNCATEGORIZED_ID);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {realCategories.length === 0 ? (
+      {realCategories.length === 0 && archivedCategories.length === 0 ? (
         <EmptyState
           icon="folder-outline"
           title="No categories yet"
@@ -91,11 +111,21 @@ export default function CategoriesScreen() {
           renderItem={({ item }) => (
             <CategoryListItem
               category={item}
-              onPress={() => {
-                if (item.id !== UNCATEGORIZED_ID) {
-                  router.push(`/category/${item.id}`);
-                }
-              }}
+              onPress={() =>
+                router.push({
+                  pathname: '/review/session',
+                  params: {
+                    categories: item.id,
+                    orderMode: 'random',
+                    showFirstSide: 'front',
+                  },
+                })
+              }
+              onEdit={
+                item.id !== UNCATEGORIZED_ID
+                  ? () => router.push(`/category/${item.id}`)
+                  : undefined
+              }
               onDelete={
                 item.id !== UNCATEGORIZED_ID
                   ? () => setDeleteDialog(item)
@@ -103,6 +133,42 @@ export default function CategoriesScreen() {
               }
             />
           )}
+          ListFooterComponent={
+            archivedCategories.length > 0 ? (
+              <View style={styles.archivedSection}>
+                <Text style={[styles.archivedTitle, { color: colors.textSecondary }]}>
+                  Archived
+                </Text>
+                {archivedCategories.map(category => (
+                  <View
+                    key={category.id}
+                    style={[
+                      styles.archivedRow,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.archivedInfo}>
+                      <Text
+                        style={[styles.archivedName, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {category.name}
+                      </Text>
+                      <Text style={[styles.archivedCount, { color: colors.textTertiary }]}>
+                        {category.card_count} {category.card_count === 1 ? 'card' : 'cards'}
+                      </Text>
+                    </View>
+                    <Button
+                      title="Restore"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => handleRestoreCategory(category.id)}
+                    />
+                  </View>
+                ))}
+              </View>
+            ) : undefined
+          }
           contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
@@ -138,6 +204,35 @@ const styles = StyleSheet.create({
   },
   list: {
     padding: Spacing.md,
+    paddingBottom: 56 + Spacing.lg * 2,
+  },
+  archivedSection: {
+    marginTop: Spacing.lg,
+  },
+  archivedTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.medium,
+    marginBottom: Spacing.sm,
+  },
+  archivedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.sm,
+  },
+  archivedInfo: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  archivedName: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.medium,
+  },
+  archivedCount: {
+    fontSize: FontSize.sm,
+    marginTop: Spacing.xs,
   },
   fab: {
     position: 'absolute',

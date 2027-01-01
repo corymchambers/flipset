@@ -64,7 +64,7 @@ export default function EditCategoryScreen() {
 
     const exists = await categoryNameExists(trimmed, id);
     if (exists) {
-      setError('A category with this name already exists.');
+      setError('This name is already used by an active or archived category.');
       return false;
     }
 

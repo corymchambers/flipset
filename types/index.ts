@@ -11,6 +11,7 @@ export interface Category {
   name: string;
   created_at: number;
   updated_at: number;
+  archived_at?: number | null;
 }
 
 export interface CardCategory {
@@ -55,6 +56,7 @@ export interface ExportData {
   categories: Array<{
     id: string;
     name: string;
+    archived?: boolean;
   }>;
   cards: Array<{
     id: string;

@@ -5,12 +5,8 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  TouchableOpacity,
-  Text,
-  Platform,
 } from 'react-native';
-import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks';
 import { Spacing } from '@/constants/theme';
@@ -37,6 +33,7 @@ export function CardForm({ cardId }: CardFormProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [editingField, setEditingField] = useState<EditingField>(null);
   const categoryIdsBeforeAdd = useRef<string[] | null>(null);
   const originalFront = useRef('');
@@ -134,46 +131,27 @@ export function CardForm({ cardId }: CardFormProps) {
     backContent !== originalBack.current ||
     categoriesChanged;
 
-  const shouldConfirmDiscard = isEditing ? hasChanges : (hasFrontContent && hasBackContent);
+  const shouldConfirmDiscard =
+    !leaving && (isEditing ? hasChanges : (hasFrontContent && hasBackContent));
 
-  const navigation = useNavigation();
-  useEffect(() => {
-    if (shouldConfirmDiscard) {
-      navigation.setOptions({
-        gestureEnabled: false,
-        headerLeft: () => (
-          <TouchableOpacity onPress={confirmDiscard} style={{ flexDirection: 'row', alignItems: 'center', marginLeft: Platform.OS === 'ios' ? -8 : 0 }}>
-            <Ionicons name="chevron-back" size={28} color={colors.text} />
-            {Platform.OS === 'ios' && <Text style={{ color: colors.text, fontSize: 17 }}>Back</Text>}
-          </TouchableOpacity>
-        ),
-      });
-    } else {
-      navigation.setOptions({
-        gestureEnabled: true,
-        headerLeft: undefined,
-      });
-    }
-  }, [navigation, shouldConfirmDiscard, colors.text]);
-
-  const confirmDiscard = () => {
+  // Keeps the native back button and asks before leaving with unsaved changes
+  const allowLeaving = usePreventRemove(shouldConfirmDiscard, ({ repeat }) => {
     Alert.alert(
       'Discard Card?',
       'You have unsaved changes. Are you sure you want to discard this card?',
       [
         { text: 'Keep Editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: () => router.back() },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            setLeaving(true);
+            repeat();
+          },
+        },
       ]
     );
-  };
-
-  const handleCancel = () => {
-    if (shouldConfirmDiscard) {
-      confirmDiscard();
-    } else {
-      router.back();
-    }
-  };
+  });
 
   const handleSave = async () => {
     if (!frontContent.trim() || frontContent === '<p></p>') {
@@ -189,9 +167,13 @@ export function CardForm({ cardId }: CardFormProps) {
       setSaving(true);
       if (isEditing) {
         await updateCard(cardId, frontContent, backContent, selectedCategories);
+        setLeaving(true);
+        allowLeaving();
         router.back();
       } else {
         await createCard(frontContent, backContent, selectedCategories);
+        setLeaving(true);
+        allowLeaving();
         // Pass selected categories back to cards screen to auto-filter
         if (selectedCategories.length > 0) {
           router.replace({
@@ -280,7 +262,7 @@ export function CardForm({ cardId }: CardFormProps) {
             <Button
               title="Cancel"
               variant="secondary"
-              onPress={handleCancel}
+              onPress={() => router.back()}
               style={styles.button}
             />
             <Button

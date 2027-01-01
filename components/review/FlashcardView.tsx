@@ -36,6 +36,7 @@ export function FlashcardView({
   onDelete,
 }: FlashcardViewProps) {
   const { colors } = useTheme();
+  const activeCategories = card.categories.filter(c => !c.archived_at);
   const { height, width } = useWindowDimensions();
   const [showBack, setShowBack] = useState(showFirstSide === 'back');
 
@@ -161,9 +162,9 @@ export function FlashcardView({
             content={showBack ? card.back_content : card.front_content}
           />
         </ScrollView>
-        {card.categories.length > 0 && (
+        {activeCategories.length > 0 && (
           <View style={styles.categoriesRow}>
-            {card.categories.map(category => (
+            {activeCategories.map(category => (
               <View
                 key={category.id}
                 style={[styles.categoryChip, { backgroundColor: colors.primaryLight + '30' }]}

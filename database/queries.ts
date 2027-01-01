@@ -25,6 +25,7 @@ export async function getAllCategories(): Promise<CategoryWithCount[]> {
       COUNT(cc.card_id) as card_count
     FROM categories c
     LEFT JOIN card_categories cc ON c.id = cc.category_id
+    WHERE c.archived_at IS NULL
     GROUP BY c.id
     ORDER BY c.name COLLATE NOCASE ASC
   `);
@@ -44,6 +45,30 @@ export async function getAllCategories(): Promise<CategoryWithCount[]> {
   };
 
   return [uncategorized, ...categories];
+}
+
+export async function getArchivedCategories(): Promise<CategoryWithCount[]> {
+  const db = await getDatabase();
+  return db.getAllAsync<CategoryWithCount>(`
+    SELECT
+      c.*,
+      COUNT(cc.card_id) as card_count
+    FROM categories c
+    LEFT JOIN card_categories cc ON c.id = cc.category_id
+    WHERE c.archived_at IS NOT NULL
+    GROUP BY c.id
+    ORDER BY c.name COLLATE NOCASE ASC
+  `);
+}
+
+export async function archiveCategory(id: string): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE categories SET archived_at = ? WHERE id = ?', [Date.now(), id]);
+}
+
+export async function restoreCategory(id: string): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE categories SET archived_at = NULL WHERE id = ?', [id]);
 }
 
 export async function getCategoryById(id: string): Promise<Category | null> {
@@ -264,7 +289,15 @@ export async function getFilteredCards(
       orderBy = 'c.front_content COLLATE NOCASE ASC';
   }
 
-  const whereClauses: string[] = [];
+  // Hide cards whose categories are all archived
+  const whereClauses: string[] = [`(
+    c.id NOT IN (SELECT card_id FROM card_categories)
+    OR c.id IN (
+      SELECT cc.card_id FROM card_categories cc
+      INNER JOIN categories cat ON cat.id = cc.category_id
+      WHERE cat.archived_at IS NULL
+    )
+  )`];
   const params: (string | number)[] = [];
 
   // Search filter
@@ -315,7 +348,7 @@ export async function getFilteredCards(
     const categories = await db.getAllAsync<Category>(`
       SELECT cat.* FROM categories cat
       INNER JOIN card_categories cc ON cat.id = cc.category_id
-      WHERE cc.card_id = ?
+      WHERE cc.card_id = ? AND cat.archived_at IS NULL
       ORDER BY cat.name COLLATE NOCASE ASC
     `, [card.id]);
     cardsWithCategories.push({ ...card, categories });
@@ -475,7 +508,11 @@ export async function exportData(): Promise<ExportData> {
   return {
     version: 1,
     exported_at: new Date().toISOString(),
-    categories: categories.map(c => ({ id: c.id, name: c.name })),
+    categories: categories.map(c => ({
+      id: c.id,
+      name: c.name,
+      ...(c.archived_at ? { archived: true } : {}),
+    })),
     cards: cards.map(c => ({
       id: c.id,
       front_content: c.front_content,
@@ -515,7 +552,11 @@ export async function exportDataByCategories(categoryIds: string[]): Promise<Exp
     return {
       version: 1,
       exported_at: new Date().toISOString(),
-      categories: categories.map(c => ({ id: c.id, name: c.name })),
+      categories: categories.map(c => ({
+      id: c.id,
+      name: c.name,
+      ...(c.archived_at ? { archived: true } : {}),
+    })),
       cards: [],
     };
   }
@@ -529,7 +570,11 @@ export async function exportDataByCategories(categoryIds: string[]): Promise<Exp
   return {
     version: 1,
     exported_at: new Date().toISOString(),
-    categories: categories.map(c => ({ id: c.id, name: c.name })),
+    categories: categories.map(c => ({
+      id: c.id,
+      name: c.name,
+      ...(c.archived_at ? { archived: true } : {}),
+    })),
     cards: cards.map(c => ({
       id: c.id,
       front_content: c.front_content,
@@ -596,13 +641,18 @@ export async function importData(
         await db.runAsync('DELETE FROM card_categories WHERE category_id = ?', [existing.id]);
       }
 
+      // Imported cards would stay hidden if the matching category is archived here
+      if (existing.archived_at && !category.archived) {
+        await restoreCategory(existing.id);
+      }
+
       categoryIdMap.set(category.id, existing.id);
     } else {
       // Create new category
       const newId = generateId();
       await db.runAsync(
-        'INSERT INTO categories (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
-        [newId, category.name, now, now]
+        'INSERT INTO categories (id, name, created_at, updated_at, archived_at) VALUES (?, ?, ?, ?, ?)',
+        [newId, category.name, now, now, category.archived ? now : null]
       );
       categoryIdMap.set(category.id, newId);
       categoriesImported++;
