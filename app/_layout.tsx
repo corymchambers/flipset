@@ -89,6 +89,8 @@ function AppContent() {
           options={{
             title: 'Review Session',
             headerBackTitle: 'Exit',
+            // iOS back swipe conflicts with swipe-to-flip
+            gestureEnabled: false,
           }}
         />
       </Stack>

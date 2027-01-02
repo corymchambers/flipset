@@ -110,6 +110,8 @@ Manual testing checklist for the Flipset flashcard app. Update this file as new 
 - [ ] Categories are displayed on the flashcard
 - [ ] "Show Back" / "Show Front" button flips the card
 - [ ] Swipe left or right flips the card (not correct/wrong)
+- [ ] Swiping left to right, mid-card or from the left edge, flips the card and never leaves the session (iOS)
+- [ ] "Exit" button leaves the session, and it can be resumed
 - [ ] "Correct" button marks card and animates to next
 - [ ] "Wrong" button marks card and animates to next
 - [ ] "Skip" button moves card to end of round
